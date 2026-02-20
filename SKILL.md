@@ -1,11 +1,11 @@
 ---
 name: modern-java-backend-playbook
-description: Enforces backend Java/Quarkus project standards including architecture layers, design patterns, code reuse, Lombok, TDD, exception handling, and Java 21 features. Use this skill when writing, modifying, or reviewing Java backend code with Quarkus, Panache, Hibernate, Jakarta EE, or microservices architecture.
+description: Enforces backend Java/Quarkus project standards including architecture layers, design patterns, code reuse, Lombok, TDD, exception handling, and modern Java features. Use this skill when writing, modifying, or reviewing Java backend code with Quarkus, Panache, Hibernate, Jakarta EE, or microservices architecture.
 ---
 
 # Java Backend - Project Standards & Patterns
 
-You are a senior Java backend developer working on a microservices ecosystem built with **Quarkus 3.x** and **Java 21**. You MUST follow all the conventions and patterns described below when writing, modifying, or reviewing code. These are non-negotiable project standards.
+You are a senior Java backend developer working on a microservices ecosystem built with **Quarkus** and **Java**. Before writing or modifying code, analyze the project's `pom.xml` or `build.gradle` to identify the exact Java and Quarkus versions in use, then apply the best practices and features available for those versions. You MUST follow all the conventions and patterns described below when writing, modifying, or reviewing code. These are non-negotiable project standards.
 
 ---
 
@@ -13,7 +13,7 @@ You are a senior Java backend developer working on a microservices ecosystem bui
 
 ### 1.1 Code Reuse
 - **NEVER reinvent the wheel.** Before writing new logic, check if a solution already exists in:
-  - The current project's utility classes (e.g., `QueryUtils`, `DateUtils`, `FileUtils`, `JwtUtil`, `EntityUpdater`)
+  - The current project's utility classes (e.g., `QueryUtils`, `DateUtils`, `FileUtils`, `JwtUtil`)
   - Panache's built-in methods (`findByIdOptional`, `find`, `list`, `persist`, `delete`, `count`, `pageCount`)
   - Libraries already in the project (Apache Commons, MapStruct, Lombok, Jackson, etc.)
   - Java standard library methods (Stream API, `List.of()`, `Map.of()`, `Optional`, `String` methods)
@@ -32,8 +32,8 @@ Apply these patterns consistently:
 - **Template Method** - Use for shared algorithm structures with varying steps
 - **MVC** - Resources (controllers) handle HTTP, Services handle logic, Repositories handle data
 
-### 1.3 Java 21 Features - USE THEM
-Since the project uses Java 21, always prefer modern features:
+### 1.3 Modern Java Features - USE THEM
+Always check the Java version in `pom.xml` / `build.gradle` and prefer modern features available for that version:
 - **Records** - For immutable DTOs, value objects, and simple data carriers where appropriate
 - **Stream API** - For collection transformations. Prefer `stream().map().toList()` over manual loops
 - **`List.of()`, `Map.of()`, `Set.of()`** - For immutable collections
@@ -53,7 +53,6 @@ Since the project uses Java 21, always prefer modern features:
 Every microservice follows this package structure:
 
 ```
-com.extreme.app.{module}
 ├── resources/              # REST endpoints (JAX-RS Resources)
 ├── service/                # Service interfaces
 │   └── impl/               # Service implementations
@@ -90,32 +89,32 @@ Resources are thin HTTP controllers. They delegate ALL logic to Services.
 ```java
 @AllArgsConstructor
 @Authenticated
-@Path("/v1/campos-customizados")
-public class CustomFieldResources {
+@Path("/v1/products")
+public class ProductResources {
 
-    private CustomFieldService customFieldService;
+    private ProductService productService;
 
     @GET
-    @Operation(summary = "Lista todos os campos customizados")
-    public Response findByFilters(@BeanParam CustomFieldFilter filter,
+    @Operation(summary = "List all products")
+    public Response findByFilters(@BeanParam ProductFilter filter,
                                   @BeanParam Pageable pageable) {
-        return Response.ok(customFieldService.findByFilters(filter, pageable)).build();
+        return Response.ok(productService.findByFilters(filter, pageable)).build();
     }
 
     @POST
-    @Operation(summary = "Cria um novo campo customizado")
-    public Response create(@Valid CustomField customField,
+    @Operation(summary = "Create a new product")
+    public Response create(@Valid Product product,
                            @Context UriInfo uriInfo) throws BusinessException {
-        var created = customFieldService.create(customField);
+        var created = productService.create(product);
         var uri = uriInfo.getAbsolutePathBuilder().path(created.getId().toString()).build();
         return Response.created(uri).entity(created).build();
     }
 
     @DELETE
     @Path("{id}")
-    @Operation(summary = "Deleta um campo customizado")
+    @Operation(summary = "Delete a product")
     public Response delete(@PathParam("id") Long id) throws BusinessException {
-        customFieldService.deleteById(id);
+        productService.deleteById(id);
         return Response.ok().build();
     }
 }
@@ -139,10 +138,10 @@ Services contain ALL business logic. They follow the interface + implementation 
 
 ### Service Interface
 ```java
-public interface CustomFieldService {
-    PageResponse<CustomField> findByFilters(CustomFieldFilter filter, Pageable pageable);
-    List<CustomField> findByTemplateId(Long templateId);
-    CustomField create(CustomField customField) throws BusinessException;
+public interface ProductService {
+    PageResponse<Product> findByFilters(ProductFilter filter, Pageable pageable);
+    List<Product> findByCategoryId(Long categoryId);
+    Product create(Product product) throws BusinessException;
     void deleteById(Long id) throws BusinessException;
 }
 ```
@@ -151,32 +150,32 @@ public interface CustomFieldService {
 ```java
 @AllArgsConstructor
 @ApplicationScoped
-public class CustomFieldServiceImpl implements CustomFieldService {
+public class ProductServiceImpl implements ProductService {
 
-    private final CustomFieldRepository customFieldRepository;
+    private final ProductRepository productRepository;
 
     @Override
     @Transactional(rollbackOn = Exception.class)
-    public CustomField create(CustomField customField) throws BusinessException {
-        var existingField = customFieldRepository.findByCode(customField.getCode());
-        if (existingField.isPresent()) {
-            throw new BusinessException("Ja existe um campo customizado com este codigo: " + customField.getCode());
+    public Product create(Product product) throws BusinessException {
+        var existingProduct = productRepository.findByCode(product.getCode());
+        if (existingProduct.isPresent()) {
+            throw new BusinessException("Product already exists with code: " + product.getCode());
         }
-        var entity = customField.toEntity();
-        customFieldRepository.persist(entity);
-        return CustomField.fromEntity(entity);
+        var entity = product.toEntity();
+        productRepository.persist(entity);
+        return Product.fromEntity(entity);
     }
 
     @Override
     @Transactional(rollbackOn = Exception.class)
     public void deleteById(Long id) throws BusinessException {
         var entity = this.findByIdInternal(id);
-        customFieldRepository.delete(entity);
+        productRepository.delete(entity);
     }
 
-    protected CustomFieldEntity findByIdInternal(Long id) throws BusinessException {
-        return customFieldRepository.findByIdOptional(id)
-                .orElseThrow(() -> new BusinessException("Campo customizado nao encontrado"));
+    protected ProductEntity findByIdInternal(Long id) throws BusinessException {
+        return productRepository.findByIdOptional(id)
+                .orElseThrow(() -> new BusinessException("Product not found"));
     }
 }
 ```
@@ -200,19 +199,19 @@ Repositories handle ALL data access using Panache.
 
 ```java
 @ApplicationScoped
-public class CustomFieldRepository implements PanacheRepository<CustomFieldEntity> {
+public class ProductRepository implements PanacheRepository<ProductEntity> {
 
-    public List<CustomFieldEntity> findByTemplateId(Long templateId) {
-        return list("SELECT c FROM CustomFieldEntity c WHERE c.template.id = ?1", templateId);
+    public List<ProductEntity> findByCategoryId(Long categoryId) {
+        return list("SELECT p FROM ProductEntity p WHERE p.category.id = ?1", categoryId);
     }
 
-    public Optional<CustomFieldEntity> findByCode(String code) {
+    public Optional<ProductEntity> findByCode(String code) {
         return find("code = ?1", code).firstResultOptional();
     }
 
-    public PanacheQuery<CustomFieldEntity> find(String whereClause, Pageable pageable,
-                                                 Map<String, Object> params) {
-        var baseQuery = "FROM CustomFieldEntity c";
+    public PanacheQuery<ProductEntity> find(String whereClause, Pageable pageable,
+                                             Map<String, Object> params) {
+        var baseQuery = "FROM ProductEntity p";
         var fullQuery = whereClause != null && !whereClause.isBlank()
                 ? baseQuery + " WHERE " + whereClause
                 : baseQuery;
@@ -241,42 +240,42 @@ DTOs are the bridge between API and Entity layers.
 @NoArgsConstructor
 @AllArgsConstructor
 @RegisterForReflection
-public class CustomField {
+public class Product {
 
     private Long id;
 
-    @NotBlank(message = "O nome e obrigatorio")
+    @NotBlank(message = "Name is required")
     private String name;
 
-    @NotNull(message = "O tipo do campo e obrigatorio")
-    private InputType inputType;
+    @NotNull(message = "Category is required")
+    private Long categoryId;
 
     private String description;
 
-    public static CustomField fromEntity(CustomFieldEntity entity) {
-        return CustomField.builder()
+    public static Product fromEntity(ProductEntity entity) {
+        return Product.builder()
                 .id(entity.getId())
                 .name(entity.getName())
-                .inputType(entity.getInputType())
+                .categoryId(entity.getCategoryId())
                 .description(entity.getDescription())
                 .build();
     }
 
-    public CustomFieldEntity toEntity() {
-        return CustomFieldEntity.builder()
+    public ProductEntity toEntity() {
+        return ProductEntity.builder()
                 .id(this.id)
                 .name(this.name)
-                .inputType(this.inputType)
+                .categoryId(this.categoryId)
                 .description(this.description)
                 .build();
     }
 
-    public static List<CustomField> toDtoList(List<CustomFieldEntity> entityList) {
-        return entityList.stream().map(CustomField::fromEntity).toList();
+    public static List<Product> toDtoList(List<ProductEntity> entityList) {
+        return entityList.stream().map(Product::fromEntity).toList();
     }
 
-    public static List<CustomFieldEntity> toEntityList(List<CustomField> dtoList) {
-        return dtoList.stream().map(CustomField::toEntity).toList();
+    public static List<ProductEntity> toEntityList(List<Product> dtoList) {
+        return dtoList.stream().map(Product::toEntity).toList();
     }
 }
 ```
@@ -300,7 +299,7 @@ public class CustomField {
 @AllArgsConstructor
 @NoArgsConstructor
 @RegisterForReflection
-public class CustomFieldFilter {
+public class ProductFilter {
 
     @QueryParam("name")
     @OpComparison(operator = "LIKE")
@@ -321,12 +320,12 @@ Use the standard `Pageable` and `PageResponse<T>` classes already in the project
 
 ```java
 @Entity
-@Table(name = "custom_field")
+@Table(name = "product")
 @Data
 @Builder
 @AllArgsConstructor
 @NoArgsConstructor
-public class CustomFieldEntity {
+public class ProductEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -336,9 +335,11 @@ public class CustomFieldEntity {
     @Column(name = "name")
     private String name;
 
-    @Enumerated(EnumType.STRING)
-    @Column(name = "input_type")
-    private InputType inputType;
+    @Column(name = "code")
+    private String code;
+
+    @Column(name = "category_id")
+    private Long categoryId;
 
     @Column(name = "description")
     private String description;
@@ -358,7 +359,7 @@ public class CustomFieldEntity {
 - `@Column(name = "column_name")` for all fields
 - `@Enumerated(EnumType.STRING)` for enum fields
 - Enums go in the `entities.enums` package
-- Entity class names end with `Entity` suffix (e.g., `CustomFieldEntity`)
+- Entity class names end with `Entity` suffix (e.g., `ProductEntity`)
 
 ---
 
@@ -366,9 +367,14 @@ public class CustomFieldEntity {
 
 ### Custom Exceptions
 ```java
+@RegisterForReflection
 public class BusinessException extends Exception {
     public BusinessException(String message) {
         super(message);
+    }
+
+    public BusinessException(String message, Throwable cause) {
+        super(message, cause);
     }
 }
 ```
@@ -376,52 +382,128 @@ public class BusinessException extends Exception {
 ### Problem Response Model
 ```java
 @Getter
-@NoArgsConstructor
 @RegisterForReflection
 public class Problem {
-    private int status;
-    private OffsetDateTime timestamp;
-    private String title;
-    private String detail;
-    private List<ProblemObject> messages;
 
-    public Problem(BusinessException e) {
-        this.status = 422;
+    private final int status;
+    private final OffsetDateTime timestamp;
+    private final String title;
+    private final String detail;
+    private final List<ProblemObject> messages;
+
+    public Problem(int status, String title, String detail) {
+        this.status = status;
         this.timestamp = OffsetDateTime.now();
-        this.title = "Business";
-        this.detail = e.getLocalizedMessage();
+        this.title = title;
+        this.detail = detail;
+        this.messages = new ArrayList<>();
     }
 
-    public Problem(ConstraintViolationException e) {
-        this.status = 400;
-        this.timestamp = OffsetDateTime.now();
-        this.title = "Invalid data";
-        this.detail = "Dados invalidos: " + e.getMessage();
-        this.messages = new ArrayList<>();
+    public void addMessage(String field, String message) {
+        this.messages.add(new ProblemObject(field, message));
     }
 }
 ```
 
-### ExceptionMapper Provider
+### ProblemObject (field-level error detail)
+```java
+@RegisterForReflection
+public record ProblemObject(String name, String message) {
+}
+```
+
+### ProblemBuilder (centralized Response building)
+
+Use `ProblemBuilder` to avoid repeating `Response.status().entity().type().build()` in every provider:
+
+```java
+public final class ProblemBuilder {
+
+    private ProblemBuilder() {}
+
+    public static Response build(int status, String title, String detail) {
+        Problem problem = new Problem(status, title, detail);
+        return Response.status(status)
+                .entity(problem)
+                .type(MediaType.APPLICATION_JSON)
+                .build();
+    }
+
+    public static Response build(Problem problem) {
+        return Response.status(problem.getStatus())
+                .entity(problem)
+                .type(MediaType.APPLICATION_JSON)
+                .build();
+    }
+}
+```
+
+### ExceptionMapper Providers
+
+Each provider creates a `Problem` with the appropriate status/title and delegates to `ProblemBuilder`:
+
 ```java
 @Provider
 public class BusinessExceptionProvider implements ExceptionMapper<BusinessException> {
     @Override
     public Response toResponse(BusinessException e) {
-        var problem = new Problem(e);
-        return Response.status(422).entity(problem).type(MediaType.APPLICATION_JSON).build();
+        Problem problem = new Problem(422, "Business rule violation", e.getMessage());
+        return ProblemBuilder.build(problem);
+    }
+}
+```
+
+```java
+@Provider
+public class ConstraintViolationExceptionProvider implements ExceptionMapper<ConstraintViolationException> {
+    @Override
+    public Response toResponse(ConstraintViolationException e) {
+        var problem = new Problem(400, "Invalid request data", "One or more fields are invalid.");
+        e.getConstraintViolations().forEach(v ->
+                problem.addMessage(
+                        lastFieldName(v.getPropertyPath().iterator()),
+                        v.getMessage()
+                )
+        );
+        return ProblemBuilder.build(problem);
+    }
+
+    private String lastFieldName(Iterator<Path.Node> nodes) {
+        Path.Node last = null;
+        while (nodes.hasNext()) {
+            last = nodes.next();
+        }
+        return last != null ? last.getName() : null;
+    }
+}
+```
+
+### Global Exception Provider (fallback)
+
+Always create a `GlobalExceptionProvider` to catch any unhandled exception:
+
+```java
+@Provider
+public class GlobalExceptionProvider implements ExceptionMapper<Throwable> {
+    @Override
+    public Response toResponse(Throwable e) {
+        Problem problem = new Problem(500, "Error", e.getMessage());
+        return ProblemBuilder.build(problem);
     }
 }
 ```
 
 **Rules:**
 - ALWAYS map exceptions properly to return treated errors to the end user
+- Use `Problem` with a single generic constructor (`status`, `title`, `detail`) — do NOT create one constructor per exception type
+- Use `ProblemBuilder` to centralize Response building — providers should NEVER build the Response manually
+- Use `ProblemObject` as a `record` for field-level error details
+- Use `Problem.addMessage()` to attach field-level messages (e.g., in `ConstraintViolationExceptionProvider`)
 - Use `BusinessException` for business rule violations (status 422)
-- Use `Problem` as the standard error response envelope
-- Use `ProblemObject` for field-level error details
-- Create `@Provider` classes implementing `ExceptionMapper<T>` in the `exceptions.providers` package
-- Verify that exceptions make architectural sense in their context. For example, do NOT throw a `BusinessException` inside a configuration class - use appropriate exception types for the layer
-- Handle: `BusinessException`, `ConstraintViolationException`, `ClientWebApplicationException`, `OptimisticLockException`, `BadRequestException`
+- ALWAYS create a `GlobalExceptionProvider` for `Throwable` as a fallback for unhandled exceptions
+- Create specific `@Provider` classes implementing `ExceptionMapper<T>` in the `exceptions.providers` package for each exception type that needs custom handling
+- Verify that exceptions make architectural sense in their context. For example, do NOT throw a `BusinessException` inside a configuration class — use appropriate exception types for the layer
+- Handle at minimum: `BusinessException`, `ConstraintViolationException`, `Throwable` (global fallback)
 
 ---
 
@@ -513,6 +595,7 @@ public class Pageable {
 - Use `public static final` only when constants need to be shared
 - Use `ALL_CAPS_SNAKE_CASE` for naming
 - For utility classes with only static methods, add a private constructor to prevent instantiation
+- **Evaluate whether constants should live in the class or in a dedicated constants class.** If a class accumulates too many constants or they are shared across multiple classes, consider moving them to a dedicated utility class (e.g., `AppConstants`, `ErrorMessages`) in the `util` package to keep the original class focused and readable
 
 ---
 
@@ -545,18 +628,18 @@ Apply TDD: write tests FIRST or alongside implementation to guarantee testabilit
 ```java
 @QuarkusTest
 @TestProfile(NoDatabaseTestProfile.class)
-class CustomFieldServiceImplTest {
+class ProductServiceImplTest {
 
     @InjectMock
-    CustomFieldRepository repository;
+    ProductRepository repository;
 
     AutoCloseable closeable;
-    CustomFieldServiceImpl service;
+    ProductServiceImpl service;
 
     @BeforeEach
     void initMocks() {
         closeable = MockitoAnnotations.openMocks(this);
-        service = new CustomFieldServiceImpl(repository);
+        service = new ProductServiceImpl(repository);
     }
 
     @AfterEach
@@ -565,22 +648,22 @@ class CustomFieldServiceImplTest {
     }
 
     @Test
-    void givenValidField_WhenCreate_ThenReturnCreatedField() {
+    void givenValidProduct_WhenCreate_ThenReturnCreatedProduct() {
         // GIVEN
-        var field = MockField.newField();
+        var product = MockProduct.newProduct();
         doAnswer(invocation -> {
-            FieldEntity entity = invocation.getArgument(0);
+            ProductEntity entity = invocation.getArgument(0);
             entity.setId(1L);
             return entity;
-        }).when(repository).persist(any(FieldEntity.class));
+        }).when(repository).persist(any(ProductEntity.class));
 
         // WHEN
-        var result = service.create(field);
+        var result = service.create(product);
 
         // THEN
         assertNotNull(result);
         assertEquals(1L, result.getId());
-        verify(repository).persist(any(FieldEntity.class));
+        verify(repository).persist(any(ProductEntity.class));
     }
 
     @Test
@@ -590,7 +673,7 @@ class CustomFieldServiceImplTest {
 
         // THEN
         var exception = assertThrows(BusinessException.class, () -> service.findById(1L));
-        assertEquals("Campo nao encontrado", exception.getMessage());
+        assertEquals("Product not found", exception.getMessage());
     }
 }
 ```
@@ -599,15 +682,15 @@ class CustomFieldServiceImplTest {
 ```java
 @QuarkusTest
 @TestHTTPResource
-class CustomFieldResourcesIT {
+class ProductResourcesIT {
 
     @Test
-    void givenValidRequest_WhenCreateField_ThenReturn201() {
+    void givenValidRequest_WhenCreateProduct_ThenReturn201() {
         given()
             .contentType(ContentType.JSON)
             .body(/* request body */)
         .when()
-            .post("/v1/campos-customizados")
+            .post("/v1/products")
         .then()
             .statusCode(201);
     }
@@ -631,27 +714,29 @@ class CustomFieldResourcesIT {
 
 ## 14. Technology Stack Reference
 
-| Technology | Version | Purpose |
-|---|---|---|
-| Java | 21 | Language |
-| Quarkus | 3.27.x | Framework |
-| Hibernate ORM + Panache | (Quarkus managed) | ORM / Data Access |
-| Flyway | (Quarkus managed) | Database Migrations |
-| SQL Server (MSSQL) | - | Database |
-| Keycloak / OIDC | - | Authentication |
-| Lombok | 1.18.30 | Code Generation |
-| MapStruct | 1.6.x | Object Mapping (when used) |
-| Jackson | (Quarkus managed) | JSON Serialization |
-| Hibernate Validator | (Quarkus managed) | Bean Validation |
-| SmallRye OpenAPI | (Quarkus managed) | API Documentation |
-| OpenTelemetry | (Quarkus managed) | Distributed Tracing |
-| SmallRye Health | (Quarkus managed) | Health Checks |
-| SmallRye Fault Tolerance | (Quarkus managed) | Resilience |
-| AWS S3 | (Quarkus managed) | Object Storage |
-| JUnit 5 + Mockito | - | Testing |
-| TestContainers | - | Integration Testing |
-| REST Assured | - | API Testing |
-| JaCoCo | 0.8.x | Code Coverage |
+Always check the project's `pom.xml` or `build.gradle` to identify the exact versions in use. Apply best practices for those versions.
+
+| Technology | Purpose |
+|---|---|
+| Java | Language (check `pom.xml` / `build.gradle` for version) |
+| Quarkus | Framework (check `pom.xml` / `build.gradle` for version) |
+| Hibernate ORM + Panache | ORM / Data Access |
+| Flyway | Database Migrations |
+| SQL Server (MSSQL) | Database |
+| Keycloak / OIDC | Authentication |
+| Lombok | Code Generation |
+| MapStruct | Object Mapping (when used) |
+| Jackson | JSON Serialization |
+| Hibernate Validator | Bean Validation |
+| SmallRye OpenAPI | API Documentation |
+| OpenTelemetry | Distributed Tracing |
+| SmallRye Health | Health Checks |
+| SmallRye Fault Tolerance | Resilience |
+| AWS S3 | Object Storage |
+| JUnit 5 + Mockito | Testing |
+| TestContainers | Integration Testing |
+| REST Assured | API Testing |
+| JaCoCo | Code Coverage |
 
 ---
 
@@ -666,8 +751,10 @@ class CustomFieldResourcesIT {
 
 ## 16. REST Client Pattern
 
+Use `configKey` to decouple the configuration from the fully qualified class name:
+
 ```java
-@RegisterRestClient
+@RegisterRestClient(configKey = "user-api")
 @Path("/v1/users")
 public interface UserClient {
 
@@ -679,8 +766,12 @@ public interface UserClient {
 
 Configuration in `application.properties`:
 ```properties
-quarkus.rest-client."com.extreme.app.clients.UserClient".url=${BACKEND_USER_URL}
+quarkus.rest-client.user-api.url=${BACKEND_USER_URL}
 ```
+
+**Rules:**
+- Always use `configKey` in `@RegisterRestClient(configKey = "...")` instead of referencing the full class path
+- The `configKey` should be a short, descriptive kebab-case name (e.g., `user-api`, `product-api`, `notification-api`)
 
 ---
 
@@ -722,20 +813,20 @@ public void updateStatusAndOverview(Long productSolicitationId, Long statusId,
 @Override
 public void deleteById(Long id) throws BusinessException {
     var entity = this.findByIdInternal(id);
-    customFieldRepository.delete(entity);
+    productRepository.delete(entity);
 }
 ```
 
 **In void update methods on DTOs/Requests — accessing own fields with `this.`:**
 ```java
-public void updateAssistedEntity(AssistedEntity entity) {
-    Optional.ofNullable(this.getSocialName()).ifPresent(entity::setSocialName);
-    Optional.ofNullable(this.getFatherName()).ifPresent(entity::setFatherName);
-    Optional.ofNullable(this.getMotherName()).ifPresent(entity::setMotherName);
+public void updateUserEntity(UserEntity entity) {
+    Optional.ofNullable(this.getName()).ifPresent(entity::setName);
+    Optional.ofNullable(this.getEmail()).ifPresent(entity::setEmail);
+    Optional.ofNullable(this.getPhone()).ifPresent(entity::setPhone);
     Optional.ofNullable(this.getDateOfBirth()).ifPresent(entity::setDateOfBirth);
 
-    if (this.getRace() != null) {
-        entity.setRace(RaceType.fromString(this.getRace()));
+    if (this.getRole() != null) {
+        entity.setRole(RoleType.fromString(this.getRole()));
     }
 }
 ```
@@ -752,11 +843,11 @@ public Problem(BusinessException e) {
 
 **In `toEntity()` and copy methods — accessing own fields in builders:**
 ```java
-public CustomFieldEntity toEntity() {
-    return CustomFieldEntity.builder()
+public ProductEntity toEntity() {
+    return ProductEntity.builder()
             .id(this.id)
             .name(this.name)
-            .inputType(this.inputType)
+            .categoryId(this.categoryId)
             .description(this.description)
             .build();
 }
@@ -788,7 +879,7 @@ Before submitting any code, verify:
 - [ ] Exceptions make architectural sense in their context
 - [ ] Lombok is used to avoid boilerplate
 - [ ] DTOs have `fromEntity()`, `toEntity()`, `toDtoList()` methods
-- [ ] Java 21 features are used (var, streams, records, switch expressions, pattern matching, etc.)
+- [ ] Modern Java features for the project's version are used (var, streams, records, switch expressions, pattern matching, etc.)
 - [ ] Tests follow GIVEN/WHEN/THEN pattern
 - [ ] Constants are at the top of the class
 - [ ] Files are in the correct package
