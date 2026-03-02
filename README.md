@@ -1,4 +1,4 @@
-# Modern Java Backend Playbook
+# Quarkus Java Backend Playbook
 
 A Claude Code skill that enforces backend Java/Quarkus project standards across microservices.
 
@@ -28,13 +28,13 @@ Java 21 | Quarkus 3.27.x | Hibernate ORM + Panache | Flyway | SQL Server | Keycl
 ## Installation
 
 ```bash
-npx skills add flaviodotcom/modern-java-backend-playbook -g -y
+npx skills add flaviodotcom/quarkus-java-backend-playbook -g -y
 ```
 
 Or install manually by copying `SKILL.md` to:
 
 ```
-~/.claude/skills/modern-java-backend-playbook/SKILL.md
+~/.claude/skills/quarkus-java-backend-playbook/SKILL.md
 ```
 
 ## When it activates

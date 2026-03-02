@@ -1,5 +1,5 @@
 ---
-name: modern-java-backend-playbook
+name: quarkus-java-backend-playbook
 description: Enforces backend Java/Quarkus project standards including architecture layers, design patterns, code reuse, Lombok, TDD, exception handling, and modern Java features. Use this skill when writing, modifying, or reviewing Java backend code with Quarkus, Panache, Hibernate, Jakarta EE, or microservices architecture.
 ---
 
